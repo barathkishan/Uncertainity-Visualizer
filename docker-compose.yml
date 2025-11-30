@@ -1,0 +1,48 @@
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: montecarlo-db
+    environment:
+      POSTGRES_DB: montecarlo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data_v2:/var/lib/postgresql/data
+    networks:
+      - montecarlo-network
+
+  backend:
+    build: ./backend
+    container_name: montecarlo-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/montecarlo
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgrespassword
+    depends_on:
+      - postgres
+    networks:
+      - montecarlo-network
+
+  frontend:
+    build: ./frontend
+    container_name: montecarlo-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:8080
+    depends_on:
+      - backend
+    networks:
+      - montecarlo-network
+
+networks:
+  montecarlo-network:
+    driver: bridge
+
+volumes:
+  postgres_data_v2:

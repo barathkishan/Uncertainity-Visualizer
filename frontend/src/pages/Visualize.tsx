@@ -7,6 +7,7 @@ import { LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Cartesia
 import { Activity, TrendingUp, Cpu, Clock, RefreshCw, Pause, Play, Zap } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { animate, stagger } from 'animejs';
+import { Client } from '@stomp/stompjs';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -26,14 +27,54 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
   const [isStreaming, setIsStreaming] = useState(false);
   const [chartType, setChartType] = useState('line');
   const containerRef = useRef<HTMLDivElement>(null);
+  const stompClientRef = useRef<Client | null>(null);
 
   // Check for live run state
   useEffect(() => {
-    if (location.state?.isLive) {
+    if (location.state?.isLive && location.state?.runId) {
       setIsStreaming(true);
       setData([]); // Start fresh
+      connectWebSocket(location.state.runId);
     }
+
+    return () => {
+      if (stompClientRef.current) {
+        stompClientRef.current.deactivate();
+      }
+    };
   }, [location.state]);
+
+  const connectWebSocket = (runId: string) => {
+    const client = new Client({
+      brokerURL: 'ws://localhost:8080/ws',
+      onConnect: () => {
+        console.log('Connected to WebSocket');
+        client.subscribe(`/topic/run/${runId}`, (message) => {
+          try {
+            const payload = JSON.parse(message.body);
+            // Check if payload is a metric object or a status message
+            if (payload.time) {
+              setData(prev => {
+                const newData = [...prev, payload];
+                return newData.slice(-50); // Keep last 50 points
+              });
+            } else {
+              console.log("Received message:", payload);
+            }
+          } catch (e) {
+            console.log("Received text message:", message.body);
+          }
+        });
+      },
+      onStompError: (frame) => {
+        console.error('Broker reported error: ' + frame.headers['message']);
+        console.error('Additional details: ' + frame.body);
+      },
+    });
+
+    client.activate();
+    stompClientRef.current = client;
+  };
 
   useEffect(() => {
     if (containerRef.current) {
@@ -47,32 +88,11 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
     }
   }, []);
 
-  // Simulate real-time data streaming
-  useEffect(() => {
-    if (!isStreaming) return;
-
-    const interval = setInterval(() => {
-      setData(prev => {
-        const newPoint = {
-          time: new Date().toLocaleTimeString(),
-          executions: Math.floor(Math.random() * 100) + 50,
-          cpuUsage: Math.floor(Math.random() * 40) + 30,
-          memoryUsage: Math.floor(Math.random() * 30) + 40,
-          latency: Math.floor(Math.random() * 50) + 10,
-        };
-        const newData = [...prev, newPoint];
-        return newData.slice(-50); // Keep last 50 points for better density
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [isStreaming]);
-
   const stats = [
-    { label: 'Total Executions', value: '1,247', icon: Activity, color: 'text-primary' },
-    { label: 'Avg. Latency', value: '32ms', icon: Clock, color: 'text-accent' },
-    { label: 'CPU Usage', value: '45%', icon: Cpu, color: 'text-green-500' },
-    { label: 'Success Rate', value: '99.2%', icon: TrendingUp, color: 'text-yellow-500' },
+    { label: 'Total Executions', value: data.length > 0 ? data[data.length - 1].executions : 0, icon: Activity, color: 'text-primary' },
+    { label: 'Avg. Latency', value: data.length > 0 ? `${Math.round(data.reduce((acc, curr) => acc + curr.latency, 0) / data.length)}ms` : '0ms', icon: Clock, color: 'text-accent' },
+    { label: 'CPU Usage', value: data.length > 0 ? `${data[data.length - 1].cpuUsage}%` : '0%', icon: Cpu, color: 'text-green-500' },
+    { label: 'Memory Usage', value: data.length > 0 ? `${data[data.length - 1].memoryUsage}%` : '0%', icon: TrendingUp, color: 'text-yellow-500' },
   ];
 
   const renderChart = () => {
@@ -155,7 +175,7 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
       <Navbar isAuthenticated onLogout={onLogout} />
 
       <div ref={containerRef} className="pt-20 px-4 pb-4">
-        <div className="container mx-auto max-w-[1800px]">
+        <div className="container mx-auto max-w-[1728px]">
           <div className="mb-4">
             <Breadcrumb>
               <BreadcrumbList>

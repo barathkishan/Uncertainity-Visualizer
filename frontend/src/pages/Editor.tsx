@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -52,10 +52,12 @@ const EditorPage = ({ onLogout }: EditorPageProps) => {
   const [output, setOutput] = useState<string[]>([]);
   const [workers, setWorkers] = useState(4);
   const [timeout, setTimeoutVal] = useState(30);
-  const [language, setLanguage] = useState('javascript');
+  const [language, setLanguage] = useState('python');
   const [enableLogging, setEnableLogging] = useState(true);
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
+  const projectId = location.state?.projectId;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
@@ -63,33 +65,67 @@ const EditorPage = ({ onLogout }: EditorPageProps) => {
   useEffect(() => {
     if (containerRef.current) {
       animate(containerRef.current.querySelectorAll('.animate-panel'), {
-        translateY: [20, 0],
+        translateY: [30, 0],
         opacity: [0, 1],
-        delay: stagger(100),
-        duration: 600,
-        ease: 'outExpo'
+        delay: stagger(150),
+        duration: 800,
+        easing: 'easeOutExpo'
       });
     }
   }, []);
 
-  const handleRun = () => {
-    setIsRunning(true);
+  const handleRun = async () => {
+    if (!projectId) {
+      toast({
+        title: "Error",
+        description: "No project selected",
+        variant: "destructive"
+      });
+      return;
+    }
 
+    setIsRunning(true);
     toast({
       title: "Starting Execution",
       description: `Initializing ${workers} workers...`,
     });
 
-    // Navigate to visualize page with run parameters
-    navigate('/visualize', {
-      state: {
-        runId: Date.now().toString(),
-        workers,
-        timeout,
-        memoryLimit: 512, // Default or from state
-        isLive: true
+    try {
+      const response = await fetch('http://localhost:8080/api/runs', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          projectId,
+          code,
+          workers
+        }),
+      });
+
+      if (response.ok) {
+        const run = await response.json();
+        // Navigate to visualize page with run parameters
+        navigate('/visualize', {
+          state: {
+            runId: run.id,
+            workers,
+            timeout,
+            memoryLimit: 512, // Default or from state
+            isLive: true
+          }
+        });
+      } else {
+        throw new Error('Failed to start run');
       }
-    });
+    } catch (error) {
+      setIsRunning(false);
+      toast({
+        title: "Error",
+        description: "Failed to start execution",
+        variant: "destructive"
+      });
+    }
   };
 
   const handleStop = () => {
@@ -107,7 +143,7 @@ const EditorPage = ({ onLogout }: EditorPageProps) => {
       <Navbar isAuthenticated onLogout={onLogout} />
 
       <div ref={containerRef} className="pt-20 px-4 pb-4">
-        <div className="container mx-auto max-w-[1800px]">
+        <div className="container mx-auto max-w-[1728px]">
           <div className="mb-4">
             <Breadcrumb>
               <BreadcrumbList>
@@ -134,7 +170,7 @@ const EditorPage = ({ onLogout }: EditorPageProps) => {
                       <div className="w-3 h-3 rounded-full bg-destructive" />
                       <div className="w-3 h-3 rounded-full bg-yellow-500" />
                       <div className="w-3 h-3 rounded-full bg-green-500" />
-                      <span className="ml-4 text-sm text-muted-foreground">main.{language === 'javascript' ? 'js' : language}</span>
+                      <span className="ml-4 text-sm text-muted-foreground">main.{language === 'javascript' ? 'js' : language === 'python' ? 'py' : language}</span>
                     </div>
                     <div className="flex gap-2">
                       {isRunning ? (
@@ -217,9 +253,9 @@ const EditorPage = ({ onLogout }: EditorPageProps) => {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="python">Python</SelectItem>
                       <SelectItem value="javascript">JavaScript</SelectItem>
                       <SelectItem value="typescript">TypeScript</SelectItem>
-                      <SelectItem value="python">Python</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -303,7 +339,7 @@ const EditorPage = ({ onLogout }: EditorPageProps) => {
                     <span className="text-sm text-muted-foreground">WebSocket Connected</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">
-                    ws://localhost:3001/ws
+                    ws://localhost:8080/ws
                   </p>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Code2, LogOut, Sun, Moon, Palette } from 'lucide-react';
+import { Code2, LogOut, Sun, Moon } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import {
   DropdownMenu,
@@ -14,7 +14,7 @@ interface NavbarProps {
   onLogout?: () => void;
 }
 
-type Theme = 'dark' | 'light' | 'matte';
+type Theme = 'dark' | 'light';
 
 const Navbar = ({ isAuthenticated, onLogout }: NavbarProps) => {
   const [theme, setTheme] = useState<Theme>(() => {
@@ -25,21 +25,19 @@ const Navbar = ({ isAuthenticated, onLogout }: NavbarProps) => {
 
   useEffect(() => {
     const root = window.document.documentElement;
-    root.classList.remove('light', 'dark', 'matte');
+    root.classList.remove('light', 'dark');
     root.classList.add(theme);
     // Persist to localStorage
     localStorage.setItem('theme', theme);
   }, [theme]);
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl transition-colors duration-300">
-      <div className="container mx-auto px-4">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl transition-all duration-300">
+      {/* max width at 1728 same as root html */}
+      <div className="container mx-auto max-w-[1728px]">
         <div className="flex h-16 items-center justify-between">
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center glow-primary">
-              <Code2 className="w-5 h-5 text-primary-foreground" />
-            </div>
-            <span className="text-xl font-bold text-gradient">Uncertainty Visualizer</span>
+            <span className="text-xl font-bold">Uncertainty Visualizer</span>
           </Link>
 
           <div className="flex items-center gap-2">
@@ -48,7 +46,6 @@ const Navbar = ({ isAuthenticated, onLogout }: NavbarProps) => {
                 <Button variant="ghost" size="icon">
                   {theme === 'light' && <Sun className="h-[1.2rem] w-[1.2rem]" />}
                   {theme === 'dark' && <Moon className="h-[1.2rem] w-[1.2rem]" />}
-                  {theme === 'matte' && <Palette className="h-[1.2rem] w-[1.2rem]" />}
                   <span className="sr-only">Toggle theme</span>
                 </Button>
               </DropdownMenuTrigger>
@@ -60,10 +57,6 @@ const Navbar = ({ isAuthenticated, onLogout }: NavbarProps) => {
                 <DropdownMenuItem onClick={() => setTheme("dark")}>
                   <Moon className="mr-2 h-4 w-4" />
                   Dark
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTheme("matte")}>
-                  <Palette className="mr-2 h-4 w-4" />
-                  Matte
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

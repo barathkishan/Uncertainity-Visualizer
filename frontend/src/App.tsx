@@ -26,38 +26,38 @@ const App = () => {
         <Sonner />
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<Landing />} />
-            <Route 
-              path="/auth" 
+            <Route path="/" element={<Landing onLogin={handleLogin} />} />
+            <Route
+              path="/auth"
               element={
-                isAuthenticated ? 
-                  <Navigate to="/projects" replace /> : 
+                isAuthenticated ?
+                  <Navigate to="/projects" replace /> :
                   <Auth onLogin={handleLogin} />
-              } 
+              }
             />
-            <Route 
-              path="/projects" 
+            <Route
+              path="/projects"
               element={
-                isAuthenticated ? 
-                  <Projects onLogout={handleLogout} /> : 
+                isAuthenticated ?
+                  <Projects onLogout={handleLogout} /> :
                   <Navigate to="/auth" replace />
-              } 
+              }
             />
-            <Route 
-              path="/editor" 
+            <Route
+              path="/editor"
               element={
-                isAuthenticated ? 
-                  <Editor onLogout={handleLogout} /> : 
+                isAuthenticated ?
+                  <Editor onLogout={handleLogout} /> :
                   <Navigate to="/auth" replace />
-              } 
+              }
             />
-            <Route 
-              path="/visualize" 
+            <Route
+              path="/visualize"
               element={
-                isAuthenticated ? 
-                  <Visualize onLogout={handleLogout} /> : 
+                isAuthenticated ?
+                  <Visualize onLogout={handleLogout} /> :
                   <Navigate to="/auth" replace />
-              } 
+              }
             />
             <Route path="*" element={<NotFound />} />
           </Routes>

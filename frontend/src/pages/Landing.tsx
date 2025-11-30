@@ -1,48 +1,94 @@
-import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import FloatingParticles from '@/components/FloatingParticles';
-import { Code2, Zap, BarChart3, Cpu } from 'lucide-react';
+import ThreeBackground from '@/components/ThreeBackground';
+import Navbar from '@/components/Navbar';
+import { Code2, Zap, BarChart3, Cpu, CheckCircle2 } from 'lucide-react';
 import { animate, stagger } from 'animejs';
+import { useToast } from '@/hooks/use-toast';
 
-const Landing = () => {
+const GoogleIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24">
+    <path
+      fill="#4285F4"
+      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+    />
+  </svg>
+);
+
+interface LandingProps {
+  onLogin: () => void;
+}
+
+const Landing = ({ onLogin }: LandingProps) => {
+  const navigate = useNavigate();
   const heroRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef<HTMLDivElement>(null);
+  const loginCardRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
-    // Hero animation
+    // Hero animation with better easing
     if (heroRef.current) {
       animate(heroRef.current.querySelectorAll('.animate-in'), {
-        translateY: [50, 0],
+        translateY: [60, 0],
         opacity: [0, 1],
-        delay: stagger(150),
-        duration: 1000,
-        ease: 'outExpo'
+        delay: stagger(120),
+        duration: 1200,
+        easing: 'easeOutExpo'
       });
     }
 
-    // Features animation
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          animate(entry.target.querySelectorAll('.feature-card'), {
-            translateY: [30, 0],
-            opacity: [0, 1],
-            delay: stagger(100),
-            duration: 800,
-            ease: 'outExpo'
-          });
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.2 });
-
+    // Features animation with entrance from left
     if (featuresRef.current) {
-      observer.observe(featuresRef.current);
+      animate(featuresRef.current.querySelectorAll('.feature-item'), {
+        translateX: [-40, 0],
+        opacity: [0, 1],
+        delay: stagger(100, { start: 400 }),
+        duration: 1000,
+        easing: 'easeOutExpo'
+      });
     }
 
-    return () => observer.disconnect();
+    // Login card animation with scale
+    if (loginCardRef.current) {
+      animate(loginCardRef.current, {
+        scale: [0.95, 1],
+        opacity: [0, 1],
+        duration: 1200,
+        delay: 300,
+        easing: 'easeOutExpo'
+      });
+    }
   }, []);
+
+  const handleGoogleLogin = () => {
+    toast({
+      title: "Signing in...",
+      description: "Connecting to Google OAuth (simulated for local dev)",
+    });
+
+    setTimeout(() => {
+      onLogin();
+      navigate('/projects');
+      toast({
+        title: "Welcome!",
+        description: "Successfully signed in with Google",
+      });
+    }, 1000);
+  };
 
   const features = [
     {
@@ -69,80 +115,110 @@ const Landing = () => {
 
   return (
     <div className="min-h-screen relative overflow-hidden">
-      <FloatingParticles />
-      
-      {/* Hero Section */}
+      <ThreeBackground />
+      <Navbar />
+
+      {/* Hero Section with Split Layout */}
       <section className="relative z-10 pt-32 pb-20 px-4">
-        <div ref={heroRef} className="container mx-auto text-center max-w-4xl">
-          <div className="animate-in" style={{ opacity: 0 }}>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border bg-card/50 backdrop-blur-sm mb-8">
-              <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-              <span className="text-sm text-muted-foreground">Real-time Code Execution Platform</span>
-            </div>
-          </div>
-          
-          <h1 className="animate-in text-5xl md:text-7xl font-bold mb-6 leading-tight" style={{ opacity: 0 }}>
-            Execute Code with
-            <span className="text-gradient block">Antigravity Speed</span>
-          </h1>
-          
-          <p className="animate-in text-xl text-muted-foreground mb-10 max-w-2xl mx-auto" style={{ opacity: 0 }}>
-            Write, execute, and visualize your code in real-time. 
-            Powered by multi-worker architecture and live WebSocket streaming.
-          </p>
-          
-          <div className="animate-in flex flex-col sm:flex-row gap-4 justify-center" style={{ opacity: 0 }}>
-            <Link to="/auth">
-              <Button variant="glow" size="xl">
-                Get Started
-                <Zap className="w-5 h-5" />
-              </Button>
-            </Link>
-            <Link to="/auth">
-              <Button variant="outline" size="xl">
-                View Demo
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section ref={featuresRef} className="relative z-10 py-20 px-4">
-        <div className="container mx-auto max-w-6xl">
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {features.map((feature) => (
-              <div
-                key={feature.title}
-                className="feature-card p-6 rounded-xl border border-border bg-gradient-card backdrop-blur-sm hover:border-primary/50 transition-all duration-300 hover:-translate-y-2 group"
-                style={{ opacity: 0 }}
-              >
-                <div className="w-12 h-12 rounded-lg bg-gradient-primary flex items-center justify-center mb-4 group-hover:glow-primary transition-shadow duration-300">
-                  <feature.icon className="w-6 h-6 text-primary-foreground" />
+        <div className="container mx-auto max-w-[1728px]">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            {/* Left Side - Features */}
+            <div ref={heroRef} className="space-y-8">
+              <div className="animate-in" style={{ opacity: 0 }}>
+                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border bg-card/50 backdrop-blur-sm mb-6">
+                  <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                  <span className="text-sm text-muted-foreground">Real-time Code Execution Platform</span>
                 </div>
-                <h3 className="text-lg font-semibold mb-2">{feature.title}</h3>
-                <p className="text-muted-foreground text-sm">{feature.description}</p>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      {/* CTA Section */}
-      <section className="relative z-10 py-20 px-4">
-        <div className="container mx-auto max-w-4xl">
-          <div className="p-8 md:p-12 rounded-2xl border border-border bg-gradient-card backdrop-blur-sm text-center">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">
-              Ready to <span className="text-gradient">Launch</span>?
-            </h2>
-            <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
-              Sign in with Google and start executing code in seconds.
-            </p>
-            <Link to="/auth">
-              <Button variant="glow" size="lg">
-                Sign in with Google
-              </Button>
-            </Link>
+              <h1 className="animate-in text-5xl md:text-6xl font-bold leading-tight" style={{ opacity: 0 }}>
+                Execute Code with
+                <span className="text-gradient block">Antigravity Speed</span>
+              </h1>
+
+              <p className="animate-in text-xl text-muted-foreground max-w-xl" style={{ opacity: 0 }}>
+                Write, execute, and visualize your code in real-time.
+                Powered by multi-worker architecture and live WebSocket streaming.
+              </p>
+
+              {/* Feature List */}
+              <div ref={featuresRef} className="space-y-3 pt-4">
+                {features.map((feature) => (
+                  <div
+                    key={feature.title}
+                    className="feature-item flex items-start gap-3 p-3 rounded-lg hover:bg-card/50 transition-all duration-300 hover:scale-[1.02] hover:shadow-lg cursor-pointer"
+                    style={{ opacity: 0 }}
+                  >
+                    <div className="w-10 h-10 rounded-lg bg-gradient-primary flex items-center justify-center flex-shrink-0">
+                      <feature.icon className="w-5 h-5 text-primary-foreground" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">{feature.title}</h3>
+                      <p className="text-sm text-muted-foreground">{feature.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right Side - Login Card */}
+            <div ref={loginCardRef} className="flex justify-center lg:justify-end" style={{ opacity: 0 }}>
+              <div className="relative w-full max-w-md">
+                <div className="p-8 rounded-2xl border border-border bg-card/80 backdrop-blur-xl shadow-2xl">
+                  {/* Logo */}
+                  <div className="flex justify-center mb-8">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-primary flex items-center justify-center glow-primary">
+                        <Code2 className="w-7 h-7 text-primary-foreground" />
+                      </div>
+                      <span className="text-2xl font-bold text-gradient">Uncertainty Visualizer</span>
+                    </div>
+                  </div>
+
+                  {/* Heading */}
+                  <div className="text-center mb-8">
+                    <h2 className="text-2xl font-bold mb-2">Get Started</h2>
+                    <p className="text-muted-foreground">
+                      Sign in to access your Monte Carlo simulation workspace
+                    </p>
+                  </div>
+
+                  {/* Benefits */}
+                  <div className="space-y-3 mb-6">
+                    {[
+                      'Execute code with multiple workers',
+                      'Real-time visualization & results',
+                      'Professional Monaco editor',
+                      'Live WebSocket streaming'
+                    ].map((benefit, index) => (
+                      <div key={index} className="flex items-center gap-2 text-sm">
+                        <CheckCircle2 className="w-4 h-4 text-primary flex-shrink-0" />
+                        <span className="text-muted-foreground">{benefit}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Google Sign In Button */}
+                  <Button
+                    variant="google"
+                    size="xl"
+                    className="w-full"
+                    onClick={handleGoogleLogin}
+                  >
+                    <GoogleIcon />
+                    Continue with Google
+                  </Button>
+
+                  {/* Terms */}
+                  <p className="text-xs text-muted-foreground text-center mt-6">
+                    By signing in, you agree to our Terms of Service and Privacy Policy
+                  </p>
+                </div>
+
+                {/* Decorative elements */}
+                <div className="absolute -inset-1 bg-gradient-primary rounded-2xl opacity-20 blur-xl -z-10" />
+              </div>
+            </div>
           </div>
         </div>
       </section>
