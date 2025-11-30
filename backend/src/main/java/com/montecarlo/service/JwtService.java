@@ -43,11 +43,12 @@ public class JwtService {
     }
 
     public Claims extractClaims(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(getSigningKey())
+        return Jwts
+                .parser()                           // JJWT 0.12.x
+                .verifyWith(getSigningKey())        // provide the verification key
                 .build()
-                .parseClaimsJws(token)
-                .getBody();
+                .parseSignedClaims(token)           // parse and verify signature
+                .getPayload();                      // extract Claims payload
     }
 
     public String extractUserId(String token) {
