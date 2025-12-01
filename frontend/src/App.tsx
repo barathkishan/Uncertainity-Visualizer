@@ -11,58 +11,79 @@ import Editor from "./pages/Editor";
 import Visualize from "./pages/Visualize";
 import NotFound from "./pages/NotFound";
 
+import { AuthProvider, useAuth } from "@/context/AuthContext";
+
 const queryClient = new QueryClient();
 
-const App = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, isLoading } = useAuth();
 
-  const handleLogin = () => setIsAuthenticated(true);
-  const handleLogout = () => setIsAuthenticated(false);
+  if (isLoading) {
+    return <div>Loading...</div>; // Or a proper loading spinner
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/auth" replace />;
+  }
+
+  return <>{children}</>;
+};
+
+const AppRoutes = () => {
+  const { isAuthenticated } = useAuth();
 
   return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route
+        path="/auth"
+        element={
+          isAuthenticated ?
+            <Navigate to="/projects" replace /> :
+            <Auth />
+        }
+      />
+      <Route
+        path="/projects"
+        element={
+          <ProtectedRoute>
+            <Projects />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/:projectId/editor"
+        element={
+          <ProtectedRoute>
+            <Editor />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/:projectId/:runId/visualize"
+        element={
+          <ProtectedRoute>
+            <Visualize />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+};
+
+const App = () => {
+  return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Landing onLogin={handleLogin} />} />
-            <Route
-              path="/auth"
-              element={
-                isAuthenticated ?
-                  <Navigate to="/projects" replace /> :
-                  <Auth onLogin={handleLogin} />
-              }
-            />
-            <Route
-              path="/projects"
-              element={
-                isAuthenticated ?
-                  <Projects onLogout={handleLogout} /> :
-                  <Navigate to="/auth" replace />
-              }
-            />
-            <Route
-              path="/editor"
-              element={
-                isAuthenticated ?
-                  <Editor onLogout={handleLogout} /> :
-                  <Navigate to="/auth" replace />
-              }
-            />
-            <Route
-              path="/visualize"
-              element={
-                isAuthenticated ?
-                  <Visualize onLogout={handleLogout} /> :
-                  <Navigate to="/auth" replace />
-              }
-            />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 };

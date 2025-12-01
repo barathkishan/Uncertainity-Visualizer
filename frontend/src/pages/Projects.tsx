@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import Navbar from '@/components/Navbar';
 import { animate, stagger } from 'animejs';
 import { useToast } from '@/hooks/use-toast';
+import { api } from '@/context/AuthContext';
 
 interface Run {
   id: string;
@@ -30,11 +31,7 @@ interface Project {
   maxRuns: number;
 }
 
-interface ProjectsProps {
-  onLogout: () => void;
-}
-
-const Projects = ({ onLogout }: ProjectsProps) => {
+const Projects = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
@@ -45,13 +42,15 @@ const Projects = ({ onLogout }: ProjectsProps) => {
 
   const fetchProjects = async () => {
     try {
-      const response = await fetch('http://localhost:8080/api/projects');
-      if (response.ok) {
-        const data = await response.json();
-        setProjects(data);
-      }
+      const response = await api.get('/api/projects');
+      setProjects(response.data);
     } catch (error) {
       console.error("Failed to fetch projects", error);
+      toast({
+        title: "Error",
+        description: "Failed to load projects",
+        variant: "destructive"
+      });
     }
   };
 
@@ -82,29 +81,20 @@ const Projects = ({ onLogout }: ProjectsProps) => {
     }
 
     try {
-      const response = await fetch('http://localhost:8080/api/projects', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: newProjectName,
-          description: newProjectDesc,
-        }),
+      const response = await api.post('/api/projects', {
+        name: newProjectName,
+        description: newProjectDesc,
       });
 
-      if (response.ok) {
-        const newProject = await response.json();
-        setProjects(prev => [...prev, newProject]);
-        setNewProjectName('');
-        setNewProjectDesc('');
-        setIsCreateOpen(false);
+      setProjects(prev => [...prev, response.data]);
+      setNewProjectName('');
+      setNewProjectDesc('');
+      setIsCreateOpen(false);
 
-        toast({
-          title: "Project Created",
-          description: `${newProjectName} has been created successfully`
-        });
-      }
+      toast({
+        title: "Project Created",
+        description: `${newProjectName} has been created successfully`
+      });
     } catch (error) {
       toast({
         title: "Error",
@@ -116,17 +106,13 @@ const Projects = ({ onLogout }: ProjectsProps) => {
 
   const handleDeleteProject = async (projectId: string) => {
     try {
-      const response = await fetch(`http://localhost:8080/api/projects/${projectId}`, {
-        method: 'DELETE',
-      });
+      await api.delete(`/api/projects/${projectId}`);
 
-      if (response.ok) {
-        setProjects(prev => prev.filter(p => p.id !== projectId));
-        toast({
-          title: "Project Deleted",
-          description: "Project has been removed"
-        });
-      }
+      setProjects(prev => prev.filter(p => p.id !== projectId));
+      toast({
+        title: "Project Deleted",
+        description: "Project has been removed"
+      });
     } catch (error) {
       toast({
         title: "Error",
@@ -137,7 +123,7 @@ const Projects = ({ onLogout }: ProjectsProps) => {
   };
 
   const handleOpenProject = (projectId: string) => {
-    navigate('/editor', { state: { projectId } });
+    navigate(`/${projectId}/editor`);
   };
 
   const getStatusColor = (status: Run['status']) => {
@@ -151,7 +137,7 @@ const Projects = ({ onLogout }: ProjectsProps) => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar isAuthenticated onLogout={onLogout} />
+      <Navbar />
 
       <div ref={containerRef} className="pt-20 px-4 pb-4">
         <div className="container mx-auto max-w-[1728px]">

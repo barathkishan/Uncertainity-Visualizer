@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link, useParams, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -17,12 +17,10 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-interface VisualizeProps {
-  onLogout: () => void;
-}
-
-const Visualize = ({ onLogout }: VisualizeProps) => {
+const Visualize = () => {
   const location = useLocation();
+  const { projectId, runId } = useParams<{ projectId: string; runId: string }>();
+  const navigate = useNavigate();
   const [data, setData] = useState<any[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [chartType, setChartType] = useState('line');
@@ -31,10 +29,13 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
 
   // Check for live run state
   useEffect(() => {
-    if (location.state?.isLive && location.state?.runId) {
-      setIsStreaming(true);
-      setData([]); // Start fresh
-      connectWebSocket(location.state.runId);
+    if (runId) {
+      const isLive = location.state?.isLive;
+      if (isLive) {
+        setIsStreaming(true);
+        setData([]); // Start fresh
+      }
+      connectWebSocket(runId);
     }
 
     return () => {
@@ -42,7 +43,7 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
         stompClientRef.current.deactivate();
       }
     };
-  }, [location.state]);
+  }, [runId, location.state]);
 
   const connectWebSocket = (runId: string) => {
     const client = new Client({
@@ -172,11 +173,11 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar isAuthenticated onLogout={onLogout} />
+      <Navbar />
 
       <div ref={containerRef} className="pt-20 px-4 pb-4">
         <div className="container mx-auto max-w-[1728px]">
-          <div className="mb-4">
+          <div className="mb-4 flex items-center justify-between">
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem>
@@ -187,7 +188,7 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   <BreadcrumbLink asChild>
-                    <Link to="/editor">Editor</Link>
+                    <Link to={`/${projectId}/editor`}>Editor</Link>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
@@ -196,6 +197,12 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
+            <Button
+              variant="outline"
+              onClick={() => navigate(`/${projectId}/editor`)}
+            >
+              Edit Code
+            </Button>
           </div>
 
           {/* Stats Grid */}
@@ -318,6 +325,30 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
                     />
                     <Area type="monotone" dataKey="memoryUsage" stroke="hsl(142, 76%, 36%)" fill="url(#memGradient)" name="Memory %" />
                   </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+
+            <Card className="animate-card border-border bg-card/50 backdrop-blur-sm lg:col-span-2" style={{ opacity: 0 }}>
+              <div className="p-4 border-b border-border">
+                <h3 className="font-semibold">Simulation Results</h3>
+              </div>
+              <div className="p-4 h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={data}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(230, 25%, 20%)" />
+                    <XAxis dataKey="time" stroke="hsl(215, 20%, 65%)" fontSize={12} />
+                    <YAxis stroke="hsl(215, 20%, 65%)" fontSize={12} domain={['auto', 'auto']} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'hsl(230, 25%, 10%)',
+                        border: '1px solid hsl(230, 25%, 20%)',
+                        borderRadius: '8px'
+                      }}
+                    />
+                    <Legend />
+                    <Line type="monotone" dataKey="result" stroke="hsl(47, 100%, 50%)" strokeWidth={2} dot={false} name="Result Value" />
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
             </Card>

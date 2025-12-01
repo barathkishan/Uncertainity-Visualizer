@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { useNavigate, Link, useParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,32 +21,27 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-interface EditorPageProps {
-  onLogout: () => void;
-}
+import { api } from '@/context/AuthContext';
 
-const defaultCode = `// Welcome to Uncertainty Visualizer!
-// Write your Monte Carlo simulation code here and execute it with real-time visualization
+const defaultCode = `# Welcome to Uncertainty Visualizer!
+# Write your Monte Carlo simulation code here.
+# The system will execute the 'simulation' function repeatedly.
 
-function fibonacci(n) {
-  if (n <= 1) return n;
-  return fibonacci(n - 1) + fibonacci(n - 2);
-}
+import random
+import time
 
-// Generate Fibonacci sequence
-const results = [];
-for (let i = 0; i < 20; i++) {
-  results.push({
-    index: i,
-    value: fibonacci(i),
-    timestamp: Date.now()
-  });
-}
+def simulation():
+    # Simulate a complex calculation
+    time.sleep(random.uniform(0.01, 0.05))
+    
+    # Return a result (e.g., profit, loss, value)
+    return random.gauss(100, 15)
 
-return results;
+# You can also define setup code here that runs once
+print("Initializing simulation parameters...")
 `;
 
-const EditorPage = ({ onLogout }: EditorPageProps) => {
+const EditorPage = () => {
   const [code, setCode] = useState(defaultCode);
   const [isRunning, setIsRunning] = useState(false);
   const [output, setOutput] = useState<string[]>([]);
@@ -55,9 +50,8 @@ const EditorPage = ({ onLogout }: EditorPageProps) => {
   const [language, setLanguage] = useState('python');
   const [enableLogging, setEnableLogging] = useState(true);
   const navigate = useNavigate();
-  const location = useLocation();
+  const { projectId } = useParams<{ projectId: string }>();
   const { toast } = useToast();
-  const projectId = location.state?.projectId;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
@@ -91,33 +85,23 @@ const EditorPage = ({ onLogout }: EditorPageProps) => {
     });
 
     try {
-      const response = await fetch('http://localhost:8080/api/runs', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          projectId,
-          code,
-          workers
-        }),
+      const response = await api.post('/api/runs', {
+        projectId,
+        code,
+        workers,
+        timeout
       });
 
-      if (response.ok) {
-        const run = await response.json();
-        // Navigate to visualize page with run parameters
-        navigate('/visualize', {
-          state: {
-            runId: run.id,
-            workers,
-            timeout,
-            memoryLimit: 512, // Default or from state
-            isLive: true
-          }
-        });
-      } else {
-        throw new Error('Failed to start run');
-      }
+      const run = response.data;
+      // Navigate to visualize page with run parameters
+      navigate(`/${projectId}/${run.id}/visualize`, {
+        state: {
+          workers,
+          timeout,
+          memoryLimit: 512, // Default or from state
+          isLive: true
+        }
+      });
     } catch (error) {
       setIsRunning(false);
       toast({
@@ -140,7 +124,7 @@ const EditorPage = ({ onLogout }: EditorPageProps) => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar isAuthenticated onLogout={onLogout} />
+      <Navbar />
 
       <div ref={containerRef} className="pt-20 px-4 pb-4">
         <div className="container mx-auto max-w-[1728px]">

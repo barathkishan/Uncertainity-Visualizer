@@ -29,6 +29,7 @@ public class RunController {
         String projectId = (String) payload.get("projectId");
         String code = (String) payload.get("code");
         int workers = (int) payload.get("workers");
+        int timeout = payload.containsKey("timeout") ? (int) payload.get("timeout") : 30;
 
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new RuntimeException("Project not found"));
@@ -38,7 +39,7 @@ public class RunController {
         run.setWorkers(workers);
         run = runRepository.save(run);
 
-        simulationService.startSimulation(run, code);
+        simulationService.startSimulation(run, code, timeout);
 
         return run;
     }

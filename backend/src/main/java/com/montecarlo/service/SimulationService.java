@@ -26,8 +26,12 @@ public class SimulationService {
 
     private final ExecutorService executorService = Executors.newCachedThreadPool();
 
-    public void startSimulation(Run run, String code) {
+    public void startSimulation(Run run, String code, int timeout) {
         executorService.submit(() -> {
+            long startTime = System.currentTimeMillis();
+            StringBuilder outputBuilder = new StringBuilder("[");
+            boolean first = true;
+
             try {
                 // Save code to a temporary file
                 String fileName = "script_" + run.getId() + ".py";
@@ -36,7 +40,8 @@ public class SimulationService {
                 Files.write(scriptPath, code.getBytes());
 
                 // Execute the wrapper script with the user script as argument
-                ProcessBuilder pb = new ProcessBuilder("python", "python_scripts/wrapper.py", scriptPath.toString());
+                ProcessBuilder pb = new ProcessBuilder("python", "python_scripts/wrapper.py", scriptPath.toString(),
+                        String.valueOf(timeout));
                 pb.redirectErrorStream(true);
                 Process process = pb.start();
 
@@ -45,10 +50,26 @@ public class SimulationService {
                 while ((line = reader.readLine()) != null) {
                     // Stream output to WebSocket
                     messagingTemplate.convertAndSend("/topic/run/" + run.getId(), line);
+
+                    // Collect JSON data
+                    if (line.trim().startsWith("{")) {
+                        if (!first)
+                            outputBuilder.append(",");
+                        outputBuilder.append(line);
+                        first = false;
+                    }
                 }
 
                 int exitCode = process.waitFor();
+                long endTime = System.currentTimeMillis();
+                long durationMs = endTime - startTime;
+
+                outputBuilder.append("]");
+
                 run.setStatus(exitCode == 0 ? "completed" : "failed");
+                run.setDuration(formatDuration(durationMs));
+                run.setData(outputBuilder.toString());
+
                 runRepository.save(run);
 
                 // Cleanup
@@ -61,5 +82,12 @@ public class SimulationService {
                 messagingTemplate.convertAndSend("/topic/run/" + run.getId(), "Error: " + e.getMessage());
             }
         });
+    }
+
+    private String formatDuration(long durationMs) {
+        long seconds = durationMs / 1000;
+        long minutes = seconds / 60;
+        seconds = seconds % 60;
+        return String.format("%02d:%02d", minutes, seconds);
     }
 }
