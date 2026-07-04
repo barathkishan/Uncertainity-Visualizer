@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import Navbar from '@/components/Navbar';
 import { animate, stagger } from 'animejs';
 import { useToast } from '@/hooks/use-toast';
+import { api } from '@/context/AuthContext';
 
 interface Run {
   id: string;
@@ -30,36 +31,8 @@ interface Project {
   maxRuns: number;
 }
 
-interface ProjectsProps {
-  onLogout: () => void;
-}
-
-const Projects = ({ onLogout }: ProjectsProps) => {
-  const [projects, setProjects] = useState<Project[]>([
-    {
-      id: '1',
-      name: 'Fibonacci Calculator',
-      description: 'Calculate fibonacci sequences with parallel workers',
-      createdAt: '2024-01-15',
-      maxRuns: 5,
-      runs: [
-        { id: 'r1', status: 'completed', startedAt: '2024-01-15 10:30', duration: '2.3s', workers: 4 },
-        { id: 'r2', status: 'completed', startedAt: '2024-01-15 11:00', duration: '1.8s', workers: 8 },
-        { id: 'r3', status: 'failed', startedAt: '2024-01-15 14:20', duration: '0.5s', workers: 2 },
-      ]
-    },
-    {
-      id: '2',
-      name: 'Data Processor',
-      description: 'Process large datasets with streaming output',
-      createdAt: '2024-01-20',
-      maxRuns: 5,
-      runs: [
-        { id: 'r4', status: 'completed', startedAt: '2024-01-20 09:00', duration: '15.2s', workers: 16 },
-      ]
-    }
-  ]);
-  
+const Projects = () => {
+  const [projects, setProjects] = useState<Project[]>([]);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [newProjectDesc, setNewProjectDesc] = useState('');
@@ -67,19 +40,37 @@ const Projects = ({ onLogout }: ProjectsProps) => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  useEffect(() => {
-    if (containerRef.current) {
-      animate(containerRef.current.querySelectorAll('.animate-card'), {
-        translateY: [20, 0],
-        opacity: [0, 1],
-        delay: stagger(100),
-        duration: 600,
-        ease: 'outExpo'
+  const fetchProjects = async () => {
+    try {
+      const response = await api.get('/api/projects');
+      setProjects(response.data);
+    } catch (error) {
+      console.error("Failed to fetch projects", error);
+      toast({
+        title: "Error",
+        description: "Failed to load projects",
+        variant: "destructive"
       });
     }
+  };
+
+  useEffect(() => {
+    fetchProjects();
   }, []);
 
-  const handleCreateProject = () => {
+  useEffect(() => {
+    if (containerRef.current && projects.length > 0) {
+      animate(containerRef.current.querySelectorAll('.animate-card'), {
+        translateY: [30, 0],
+        opacity: [0, 1],
+        delay: stagger(120),
+        duration: 800,
+        easing: 'easeOutExpo'
+      });
+    }
+  }, [projects]);
+
+  const handleCreateProject = async () => {
     if (!newProjectName.trim()) {
       toast({
         title: "Error",
@@ -89,36 +80,50 @@ const Projects = ({ onLogout }: ProjectsProps) => {
       return;
     }
 
-    const newProject: Project = {
-      id: Date.now().toString(),
-      name: newProjectName,
-      description: newProjectDesc,
-      createdAt: new Date().toISOString().split('T')[0],
-      maxRuns: 5,
-      runs: []
-    };
+    try {
+      const response = await api.post('/api/projects', {
+        name: newProjectName,
+        description: newProjectDesc,
+      });
 
-    setProjects(prev => [...prev, newProject]);
-    setNewProjectName('');
-    setNewProjectDesc('');
-    setIsCreateOpen(false);
-    
-    toast({
-      title: "Project Created",
-      description: `${newProjectName} has been created successfully`
-    });
+      setProjects(prev => [...prev, response.data]);
+      setNewProjectName('');
+      setNewProjectDesc('');
+      setIsCreateOpen(false);
+
+      toast({
+        title: "Project Created",
+        description: `${newProjectName} has been created successfully`
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to create project",
+        variant: "destructive"
+      });
+    }
   };
 
-  const handleDeleteProject = (projectId: string) => {
-    setProjects(prev => prev.filter(p => p.id !== projectId));
-    toast({
-      title: "Project Deleted",
-      description: "Project has been removed"
-    });
+  const handleDeleteProject = async (projectId: string) => {
+    try {
+      await api.delete(`/api/projects/${projectId}`);
+
+      setProjects(prev => prev.filter(p => p.id !== projectId));
+      toast({
+        title: "Project Deleted",
+        description: "Project has been removed"
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete project",
+        variant: "destructive"
+      });
+    }
   };
 
   const handleOpenProject = (projectId: string) => {
-    navigate('/editor', { state: { projectId } });
+    navigate(`/${projectId}/editor`);
   };
 
   const getStatusColor = (status: Run['status']) => {
@@ -132,17 +137,17 @@ const Projects = ({ onLogout }: ProjectsProps) => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar isAuthenticated onLogout={onLogout} />
-      
+      <Navbar />
+
       <div ref={containerRef} className="pt-20 px-4 pb-4">
-        <div className="container mx-auto max-w-6xl">
+        <div className="container mx-auto max-w-[1728px]">
           {/* Header */}
           <div className="flex items-center justify-between mb-8">
             <div>
-              <h1 className="text-3xl font-bold">Projects</h1>
-              <p className="text-muted-foreground mt-1">Manage your code execution projects</p>
-            </div>
-            
+              <h1 className="text-2xl font-bold">Projects</h1>
+              <p className="text-muted-foreground mt-1 text-sm">Manage your code execution projects</p>
+            </div >
+
             <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
               <DialogTrigger asChild>
                 <Button variant="glow">
@@ -157,7 +162,7 @@ const Projects = ({ onLogout }: ProjectsProps) => {
                 <div className="space-y-4 pt-4">
                   <div className="space-y-2">
                     <Label>Project Name</Label>
-                    <Input 
+                    <Input
                       placeholder="My Awesome Project"
                       value={newProjectName}
                       onChange={(e) => setNewProjectName(e.target.value)}
@@ -166,7 +171,7 @@ const Projects = ({ onLogout }: ProjectsProps) => {
                   </div>
                   <div className="space-y-2">
                     <Label>Description</Label>
-                    <Input 
+                    <Input
                       placeholder="What does this project do?"
                       value={newProjectDesc}
                       onChange={(e) => setNewProjectDesc(e.target.value)}
@@ -183,131 +188,133 @@ const Projects = ({ onLogout }: ProjectsProps) => {
                   </div>
                 </div>
               </DialogContent>
-            </Dialog>
-          </div>
+            </Dialog >
+          </div >
 
           {/* Projects Grid */}
-          {projects.length === 0 ? (
-            <Card className="animate-card p-12 border-border bg-card/50 backdrop-blur-sm text-center" style={{ opacity: 0 }}>
-              <FolderCode className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-xl font-semibold mb-2">No Projects Yet</h3>
-              <p className="text-muted-foreground mb-6">Create your first project to get started</p>
-              <Button variant="glow" onClick={() => setIsCreateOpen(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Create Project
-              </Button>
-            </Card>
-          ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {projects.map((project) => (
-                <Card 
-                  key={project.id}
-                  className="animate-card border-border bg-card/50 backdrop-blur-sm hover:border-primary/50 transition-all duration-300 group"
-                  style={{ opacity: 0 }}
-                >
-                  <div className="p-5">
-                    {/* Header */}
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-primary flex items-center justify-center group-hover:glow-primary transition-shadow">
-                          <FolderCode className="w-5 h-5 text-primary-foreground" />
+          {
+            projects.length === 0 ? (
+              <Card className="animate-card p-12 border-border bg-card/50 backdrop-blur-sm text-center" style={{ opacity: 0 }}>
+                <FolderCode className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-xl font-semibold mb-2">No Projects Yet</h3>
+                <p className="text-muted-foreground mb-6">Create your first project to get started</p>
+                <Button variant="glow" onClick={() => setIsCreateOpen(true)}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Project
+                </Button>
+              </Card>
+            ) : (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 display-flex flex-wrap">
+                {projects.map((project) => (
+                  <Card
+                    key={project.id}
+                    className="animate-card border-border bg-card/50 backdrop-blur-sm hover:border-primary/50 transition-all duration-300 group hover:scale-[1.02] hover:shadow-xl cursor-pointer"
+                    style={{ opacity: 0 }}
+                  >
+                    <div className="p-5">
+                      {/* Header */}
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-gradient-primary flex items-center justify-center group-hover:glow-primary transition-shadow">
+                            <FolderCode className="w-5 h-5 text-primary-foreground" />
+                          </div>
+                          <div>
+                            <h3 className="font-semibold">{project.name}</h3>
+                            <p className="text-xs text-muted-foreground">{new Date(project.createdAt).toLocaleDateString()}</p>
+                          </div>
                         </div>
-                        <div>
-                          <h3 className="font-semibold">{project.name}</h3>
-                          <p className="text-xs text-muted-foreground">{project.createdAt}</p>
-                        </div>
-                      </div>
-                      
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-card border-border">
-                          <DropdownMenuItem onClick={() => handleOpenProject(project.id)}>
-                            <Play className="w-4 h-4 mr-2" />
-                            Open in Editor
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            onClick={() => handleDeleteProject(project.id)}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
 
-                    {/* Description */}
-                    <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
-                      {project.description || 'No description'}
-                    </p>
-
-                    {/* Runs Progress */}
-                    <div className="mb-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs text-muted-foreground">Runs Used</span>
-                        <span className="text-xs font-mono text-primary">
-                          {project.runs.length}/{project.maxRuns}
-                        </span>
-                      </div>
-                      <Progress 
-                        value={(project.runs.length / project.maxRuns) * 100} 
-                        className="h-1.5"
-                      />
-                    </div>
-
-                    {/* Recent Runs */}
-                    <div className="space-y-2">
-                      <span className="text-xs text-muted-foreground">Recent Runs</span>
-                      {project.runs.length === 0 ? (
-                        <p className="text-xs text-muted-foreground/60 py-2">No runs yet</p>
-                      ) : (
-                        <div className="space-y-1.5">
-                          {project.runs.slice(-3).reverse().map((run) => (
-                            <div 
-                              key={run.id}
-                              className="flex items-center justify-between text-xs p-2 rounded-md bg-secondary/50"
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <MoreVertical className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="bg-card border-border">
+                            <DropdownMenuItem onClick={() => handleOpenProject(project.id)}>
+                              <Play className="w-4 h-4 mr-2" />
+                              Open in Editor
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleDeleteProject(project.id)}
+                              className="text-destructive focus:text-destructive"
                             >
-                              <div className="flex items-center gap-2">
-                                <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${getStatusColor(run.status)}`}>
-                                  {run.status}
-                                </Badge>
-                                <span className="text-muted-foreground">{run.workers}w</span>
-                              </div>
-                              <div className="flex items-center gap-1 text-muted-foreground">
-                                <Clock className="w-3 h-3" />
-                                {run.duration || '-'}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
 
-                    {/* Actions */}
-                    <div className="mt-4 pt-4 border-t border-border">
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="w-full"
-                        onClick={() => handleOpenProject(project.id)}
-                        disabled={project.runs.length >= project.maxRuns}
-                      >
-                        <Play className="w-4 h-4 mr-2" />
-                        {project.runs.length >= project.maxRuns ? 'Run Limit Reached' : 'Open Project'}
-                      </Button>
+                      {/* Description */}
+                      <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
+                        {project.description || 'No description'}
+                      </p>
+
+                      {/* Runs Progress */}
+                      <div className="mb-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs text-muted-foreground">Runs Used</span>
+                          <span className="text-xs font-mono text-primary">
+                            {project.runs ? project.runs.length : 0}/{project.maxRuns}
+                          </span>
+                        </div>
+                        <Progress
+                          value={project.runs ? (project.runs.length / project.maxRuns) * 100 : 0}
+                          className="h-1.5"
+                        />
+                      </div>
+
+                      {/* Recent Runs */}
+                      <div className="space-y-2">
+                        <span className="text-xs text-muted-foreground">Recent Runs</span>
+                        {!project.runs || project.runs.length === 0 ? (
+                          <p className="text-xs text-muted-foreground/60 py-2">No runs yet</p>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {project.runs.slice(-3).reverse().map((run) => (
+                              <div
+                                key={run.id}
+                                className="flex items-center justify-between text-xs p-2 rounded-md bg-secondary/50"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${getStatusColor(run.status)}`}>
+                                    {run.status}
+                                  </Badge>
+                                  <span className="text-muted-foreground">{run.workers}w</span>
+                                </div>
+                                <div className="flex items-center gap-1 text-muted-foreground">
+                                  <Clock className="w-3 h-3" />
+                                  {run.duration || '-'}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Actions */}
+                      <div className="mt-4 pt-4 border-t border-border flex justify-end">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => handleOpenProject(project.id)}
+                          disabled={project.runs && project.runs.length >= project.maxRuns}
+                        >
+                          <Play className="w-4 h-4 mr-2" />
+                          {project.runs && project.runs.length >= project.maxRuns ? 'Run Limit Reached' : 'Open Project'}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+                  </Card>
+                ))}
+              </div>
+            )
+          }
+        </div >
+      </div >
+    </div >
   );
 };
 

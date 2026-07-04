@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Code2, LogOut, Sun, Moon, Palette } from 'lucide-react';
+import { LogOut, Sun, Moon } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import {
   DropdownMenu,
@@ -8,15 +8,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAuth } from '@/context/AuthContext';
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-interface NavbarProps {
-  isAuthenticated?: boolean;
-  onLogout?: () => void;
-}
+type Theme = 'dark' | 'light';
 
-type Theme = 'dark' | 'light' | 'matte';
-
-const Navbar = ({ isAuthenticated, onLogout }: NavbarProps) => {
+const Navbar = () => {
+  const { isAuthenticated, logout, user } = useAuth();
   const [theme, setTheme] = useState<Theme>(() => {
     // Load from localStorage or default to 'light'
     const saved = localStorage.getItem('theme');
@@ -25,30 +23,27 @@ const Navbar = ({ isAuthenticated, onLogout }: NavbarProps) => {
 
   useEffect(() => {
     const root = window.document.documentElement;
-    root.classList.remove('light', 'dark', 'matte');
+    root.classList.remove('light', 'dark');
     root.classList.add(theme);
     // Persist to localStorage
     localStorage.setItem('theme', theme);
   }, [theme]);
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-background/80 backdrop-blur-xl transition-colors duration-300">
-      <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl transition-all duration-300 border-b border-border/50">
+      {/* max width at 1728 same as root html */}
+      <div className="container mx-auto max-w-[1728px]">
+        <div className="flex h-16 items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center glow-primary">
-              <Code2 className="w-5 h-5 text-primary-foreground" />
-            </div>
-            <span className="text-xl font-bold text-gradient">Uncertainty Visualizer</span>
+            <span className="text-xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">Uncertainty Visualizer</span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" className="rounded-full">
                   {theme === 'light' && <Sun className="h-[1.2rem] w-[1.2rem]" />}
                   {theme === 'dark' && <Moon className="h-[1.2rem] w-[1.2rem]" />}
-                  {theme === 'matte' && <Palette className="h-[1.2rem] w-[1.2rem]" />}
                   <span className="sr-only">Toggle theme</span>
                 </Button>
               </DropdownMenuTrigger>
@@ -61,17 +56,22 @@ const Navbar = ({ isAuthenticated, onLogout }: NavbarProps) => {
                   <Moon className="mr-2 h-4 w-4" />
                   Dark
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTheme("matte")}>
-                  <Palette className="mr-2 h-4 w-4" />
-                  Matte
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {isAuthenticated && (
-              <Button variant="ghost" size="sm" onClick={onLogout} className="ml-2">
-                <LogOut className="w-4 h-4" />
-              </Button>
+            {isAuthenticated && user && (
+              <div className="flex items-center gap-3 pl-2 border-l border-border">
+                <div className="flex items-center gap-2">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={user.pictureUrl} alt={user.name} />
+                    <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                  </Avatar>
+                  <span className="text-sm font-medium hidden md:block">{user.name}</span>
+                </div>
+                <Button variant="ghost" size="icon" onClick={logout} className="text-muted-foreground hover:text-destructive rounded-full">
+                  <LogOut className="w-4 h-4" />
+                </Button>
+              </div>
             )}
           </div>
         </div>

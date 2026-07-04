@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link, useParams, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -7,6 +7,7 @@ import { LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Cartesia
 import { Activity, TrendingUp, Cpu, Clock, RefreshCw, Pause, Play, Zap } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { animate, stagger } from 'animejs';
+import { Client } from '@stomp/stompjs';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -16,24 +17,65 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-interface VisualizeProps {
-  onLogout: () => void;
-}
-
-const Visualize = ({ onLogout }: VisualizeProps) => {
+const Visualize = () => {
   const location = useLocation();
+  const { projectId, runId } = useParams<{ projectId: string; runId: string }>();
+  const navigate = useNavigate();
   const [data, setData] = useState<any[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [chartType, setChartType] = useState('line');
   const containerRef = useRef<HTMLDivElement>(null);
+  const stompClientRef = useRef<Client | null>(null);
 
   // Check for live run state
   useEffect(() => {
-    if (location.state?.isLive) {
-      setIsStreaming(true);
-      setData([]); // Start fresh
+    if (runId) {
+      const isLive = location.state?.isLive;
+      if (isLive) {
+        setIsStreaming(true);
+        setData([]); // Start fresh
+      }
+      connectWebSocket(runId);
     }
-  }, [location.state]);
+
+    return () => {
+      if (stompClientRef.current) {
+        stompClientRef.current.deactivate();
+      }
+    };
+  }, [runId, location.state]);
+
+  const connectWebSocket = (runId: string) => {
+    const client = new Client({
+      brokerURL: 'ws://localhost:8080/ws',
+      onConnect: () => {
+        console.log('Connected to WebSocket');
+        client.subscribe(`/topic/run/${runId}`, (message) => {
+          try {
+            const payload = JSON.parse(message.body);
+            // Check if payload is a metric object or a status message
+            if (payload.time) {
+              setData(prev => {
+                const newData = [...prev, payload];
+                return newData.slice(-50); // Keep last 50 points
+              });
+            } else {
+              console.log("Received message:", payload);
+            }
+          } catch (e) {
+            console.log("Received text message:", message.body);
+          }
+        });
+      },
+      onStompError: (frame) => {
+        console.error('Broker reported error: ' + frame.headers['message']);
+        console.error('Additional details: ' + frame.body);
+      },
+    });
+
+    client.activate();
+    stompClientRef.current = client;
+  };
 
   useEffect(() => {
     if (containerRef.current) {
@@ -47,32 +89,11 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
     }
   }, []);
 
-  // Simulate real-time data streaming
-  useEffect(() => {
-    if (!isStreaming) return;
-
-    const interval = setInterval(() => {
-      setData(prev => {
-        const newPoint = {
-          time: new Date().toLocaleTimeString(),
-          executions: Math.floor(Math.random() * 100) + 50,
-          cpuUsage: Math.floor(Math.random() * 40) + 30,
-          memoryUsage: Math.floor(Math.random() * 30) + 40,
-          latency: Math.floor(Math.random() * 50) + 10,
-        };
-        const newData = [...prev, newPoint];
-        return newData.slice(-50); // Keep last 50 points for better density
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [isStreaming]);
-
   const stats = [
-    { label: 'Total Executions', value: '1,247', icon: Activity, color: 'text-primary' },
-    { label: 'Avg. Latency', value: '32ms', icon: Clock, color: 'text-accent' },
-    { label: 'CPU Usage', value: '45%', icon: Cpu, color: 'text-green-500' },
-    { label: 'Success Rate', value: '99.2%', icon: TrendingUp, color: 'text-yellow-500' },
+    { label: 'Total Executions', value: data.length > 0 ? data[data.length - 1].executions : 0, icon: Activity, color: 'text-primary' },
+    { label: 'Avg. Latency', value: data.length > 0 ? `${Math.round(data.reduce((acc, curr) => acc + curr.latency, 0) / data.length)}ms` : '0ms', icon: Clock, color: 'text-accent' },
+    { label: 'CPU Usage', value: data.length > 0 ? `${data[data.length - 1].cpuUsage}%` : '0%', icon: Cpu, color: 'text-green-500' },
+    { label: 'Memory Usage', value: data.length > 0 ? `${data[data.length - 1].memoryUsage}%` : '0%', icon: TrendingUp, color: 'text-yellow-500' },
   ];
 
   const renderChart = () => {
@@ -152,11 +173,11 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar isAuthenticated onLogout={onLogout} />
+      <Navbar />
 
       <div ref={containerRef} className="pt-20 px-4 pb-4">
-        <div className="container mx-auto max-w-[1800px]">
-          <div className="mb-4">
+        <div className="container mx-auto max-w-[1728px]">
+          <div className="mb-4 flex items-center justify-between">
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem>
@@ -167,7 +188,7 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   <BreadcrumbLink asChild>
-                    <Link to="/editor">Editor</Link>
+                    <Link to={`/${projectId}/editor`}>Editor</Link>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
@@ -176,6 +197,12 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
+            <Button
+              variant="outline"
+              onClick={() => navigate(`/${projectId}/editor`)}
+            >
+              Edit Code
+            </Button>
           </div>
 
           {/* Stats Grid */}
@@ -298,6 +325,30 @@ const Visualize = ({ onLogout }: VisualizeProps) => {
                     />
                     <Area type="monotone" dataKey="memoryUsage" stroke="hsl(142, 76%, 36%)" fill="url(#memGradient)" name="Memory %" />
                   </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+
+            <Card className="animate-card border-border bg-card/50 backdrop-blur-sm lg:col-span-2" style={{ opacity: 0 }}>
+              <div className="p-4 border-b border-border">
+                <h3 className="font-semibold">Simulation Results</h3>
+              </div>
+              <div className="p-4 h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={data}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(230, 25%, 20%)" />
+                    <XAxis dataKey="time" stroke="hsl(215, 20%, 65%)" fontSize={12} />
+                    <YAxis stroke="hsl(215, 20%, 65%)" fontSize={12} domain={['auto', 'auto']} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'hsl(230, 25%, 10%)',
+                        border: '1px solid hsl(230, 25%, 20%)',
+                        borderRadius: '8px'
+                      }}
+                    />
+                    <Legend />
+                    <Line type="monotone" dataKey="result" stroke="hsl(47, 100%, 50%)" strokeWidth={2} dot={false} name="Result Value" />
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
             </Card>
