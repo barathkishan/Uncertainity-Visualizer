@@ -83,10 +83,10 @@ function apiUrl(path: string): string {
 function resolveWsUrl(): string {
   const envUrl = import.meta.env.VITE_API_URL as string | undefined;
   if (envUrl) {
-    return envUrl.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws/mcts';
+    return envUrl.replace(/^http/, 'ws').replace(/\/$/, '') + '/api/ws/mcts';
   }
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}/ws/mcts`;
+  return `${proto}//${window.location.host}/api/ws/mcts`;
 }
 
 function prefersServerlessHttp(): boolean {
@@ -633,7 +633,7 @@ const Studio: React.FC = () => {
               }`}
               title={
                 transportMode === 'ws'
-                  ? 'Connected via persistent WebSocket (/ws/mcts)'
+                  ? 'Connected via persistent WebSocket (/api/ws/mcts)'
                   : 'Connected via HTTPS NDJSON stream (/api/simulate/stream)'
               }
             >

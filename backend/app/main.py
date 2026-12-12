@@ -341,6 +341,7 @@ def api_delete_run(run_id: str) -> Dict[str, bool]:
     return {"deleted": True}
 
 
+@app.websocket("/api/ws/mcts")
 @app.websocket("/ws/mcts")
 async def mcts_live_socket(websocket: WebSocket) -> None:
     """Bi-directional real-time MCTS streaming socket (protected by per-IP rate & concurrency caps)."""

@@ -96,10 +96,18 @@ npm --prefix frontend run build
 
 ## 1-Click Cloud Deployment (Vercel or Docker)
 
-### Option A: Vercel (Frontend + Python Serverless API)
-Preconfigured via [`vercel.json`](vercel.json), [`api/index.py`](api/index.py), and [`requirements.txt`](requirements.txt):
+### Option A: Vercel (Multi-Service Project — Beta)
+[`vercel.json`](vercel.json) defines two [Vercel Services](https://vercel.com/docs/services) that build independently and ship as one deployment on one domain:
+
+| Service | Root | Framework | Public path |
+| --- | --- | --- | --- |
+| `frontend` | `frontend/` | Vite (static SPA) | `/` (catch-all, deep links → `index.html`) |
+| `backend` | `backend/` | FastAPI (`app.main:app`) | `/api/*` (path preserved, routes already prefixed `/api`) |
+
 1. Import **`barathkishan/Uncertainity-Visualizer`** into Vercel (keep Root Directory as `.`).
-2. Click **Deploy** — Vercel builds `frontend/dist` and deploys FastAPI as a Python Serverless Function streaming live NDJSON rollout frames over HTTPS (`/api/simulate/stream`).
+2. Click **Deploy**. The browser calls the backend on the same origin via relative `/api/...` URLs, and live rollout frames stream over HTTPS NDJSON (`/api/simulate/stream`), since serverless functions don't host WebSockets.
+
+Run all services locally the way Vercel does with `vercel dev`, or use `./start.sh` for the WebSocket dev setup.
 
 ### Option B: Single-Container Docker (Render / Railway / Fly.io)
 The root multi-stage [`Dockerfile`](Dockerfile) builds the React SPA and serves the UI, REST API, SQLite storage, and `/ws/mcts` WebSocket from a single container on `${PORT:-8000}`:

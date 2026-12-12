@@ -14,9 +14,9 @@ if [ ! -d ".venv" ]; then
   python3 -m venv .venv
 fi
 
-if ! .venv/bin/python -c "import fastapi, uvicorn, numpy" >/dev/null 2>&1; then
+if ! .venv/bin/python -c "import fastapi, uvicorn, numpy, pytest" >/dev/null 2>&1; then
   echo "[1/3] Installing Python backend dependencies..."
-  .venv/bin/pip install -r backend/requirements.txt
+  .venv/bin/pip install -r backend/requirements-dev.txt
 else
   echo "[1/3] Python backend environment ready."
 fi

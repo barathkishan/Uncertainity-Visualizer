@@ -144,7 +144,7 @@ def test_rest_and_websocket_streaming_lifecycle():
             assert fetched.json()["title"] == "Pytest Thompson Run"
 
             # Bi-directional WebSocket streaming & single-step control
-            with client.websocket_connect("/ws/mcts") as ws:
+            with client.websocket_connect("/api/ws/mcts") as ws:
                 ws.send_json(
                     {
                         "action": "start",
@@ -216,13 +216,10 @@ def test_vercel_ndjson_streaming_and_abuse_guards(monkeypatch):
     assert "mcts_studio.db" in str(vercel_db)
     monkeypatch.delenv("VERCEL", raising=False)
 
-    # 2. Verify Vercel api/index.py ASGI entrypoint imports cleanly
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("vercel_api_index", "api/index.py")
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    assert hasattr(mod, "app")
+    # 2. Verify the Vercel `backend` service entrypoint (vercel.json: "app.main:app") resolves
+    import importlib
+    entry_mod = importlib.import_module("app.main")
+    assert hasattr(entry_mod, "app")
 
     # 3. Test HTTPS NDJSON streaming + fastForwardTo deterministic stepping + 413 payload cap
     with tempfile.TemporaryDirectory() as tmpdir:
