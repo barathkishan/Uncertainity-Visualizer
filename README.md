@@ -1,13 +1,15 @@
 # Uncertainty Visualizer — MCTS Simulation Analysis Tool
 
 [![CI](https://github.com/barathkishan/Uncertainity-Visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/barathkishan/Uncertainity-Visualizer/actions/workflows/ci.yml)
-![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![FastAPI + WebSockets](https://img.shields.io/badge/FastAPI-WebSockets-009688?logo=fastapi&logoColor=white)
 ![React + TypeScript](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=0b1120)
 
 Real-time **Monte Carlo Tree Search (MCTS)** uncertainty & diagnostic studio built with **Python (FastAPI, WebSockets, NumPy, SQLite)** and **React / TypeScript (Vite, Tailwind CSS, SVG Telemetry, Monaco)**.
 
 Renders shrinking **95% confidence and uncertainty bounds** across MCTS rollouts in real time, and streams **node-visit counts ($N(s)$) and empirical win-rate variance ($\sigma^2$)** as interactive spatial and depth-action heatmaps to diagnose search behaviour.
+
+**Live demo:** no public deployment URL is published yet — run it locally with `./start.sh` (see [Quick Start](#quick-start-local--zero-external-setup) below), or deploy it yourself via the Vercel/Docker options further down. A canonical demo link will be added here once one is live.
 
 ![Uncertainty Visualizer Studio Preview](docs/dashboard-preview.svg)
 
@@ -124,3 +126,4 @@ Designed to run safely on the public internet without requiring user login:
 - **Hard Compute & Payload Caps**: 24 KB max request body (`HTTP 413`), 1,500 max rollouts / 2,000 max tree nodes per run, and a 4.5s hard wall-clock CPU cutoff.
 - **Hardened Python AST Sandbox**: 1,500-char / 100-AST-node limit; blocks imports, attributes, loops, containers, bit-shifts, and `**` big-int exponentiation bombs.
 - **Bounded Storage**: per-browser isolated `localStorage` run snapshots in the UI + 40-row FIFO SQLite ring buffer (`/tmp` fallback on serverless).
+
